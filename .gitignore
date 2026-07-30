@@ -1,0 +1,39 @@
+# 敏感配置与本机运行配置
+.env
+.env.*
+!.env.example
+config.json
+compare_config.json
+config_summary.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 日志、用户数据与输出
+*.log
+log.txt
+compare_log.txt
+log/
+output/
+templates/
+
+# PyInstaller 与可执行产物
+build/
+dist/
+build-mac/
+*.app/
+*.exe
+*.zip
+*.pkg
+*.spec
+build*.bat
+build_mac.sh
+
+# 操作系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
