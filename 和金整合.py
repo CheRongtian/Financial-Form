@@ -42,10 +42,14 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QHeaderView,
     QColorDialog,
-    QSplitter
+    QSplitter,
+    QProxyStyle,
+    QStyle
 )
-from PyQt6.QtCore import Qt, QDir, QSize, pyqtSignal, QTimer
-from PyQt6.QtGui import QFont, QPixmap, QImage, QColor, QIcon, QPainter, QFileSystemModel
+from PyQt6.QtCore import Qt, QDir, QSize, QPointF, pyqtSignal, QTimer
+from PyQt6.QtGui import (
+    QFont, QPixmap, QImage, QColor, QIcon, QPainter, QPolygonF, QFileSystemModel
+)
 
 
 def detect_system_theme():
@@ -179,9 +183,12 @@ class UnifiedConfigManager:
             "gui_text_color": "",
             "gui_font_color": "",
             "gui_theme_colors": {},
+            "gui_theme_source": "default",
+            "gui_builtin_preset": "",
             "gui_color_presets": [],
             "recent_files": [],
-            "sidebar_width": 310
+            "sidebar_width": 310,
+            "file_panel_splitter_sizes": [420, 180]
         }
         if not os.path.exists(UnifiedConfigManager.CONFIG_FILE):
             bundled_config = os.path.join(BASE_DIR, "config.json")
@@ -220,6 +227,21 @@ class UnifiedConfigManager:
                             ):
                                 valid_modes[mode] = {"base": values["base"], "text": values["text"]}
                         default_config["gui_theme_colors"] = valid_modes
+                    theme_source = saved.get("gui_theme_source")
+                    if theme_source in ("default", "builtin", "custom"):
+                        default_config["gui_theme_source"] = theme_source
+                    elif (
+                        default_config["gui_theme_colors"]
+                        or default_config["gui_base_color"]
+                        or default_config["gui_text_color"]
+                        or default_config["gui_font_color"]
+                    ):
+                        # 旧配置没有来源标记时一律尊重为自定义，绝不猜测是否来自内置预设。
+                        default_config["gui_theme_source"] = "custom"
+                    builtin_preset = saved.get("gui_builtin_preset", "")
+                    builtin_names = {item["name"] for item in BUILTIN_COLOR_PRESETS}
+                    if isinstance(builtin_preset, str) and builtin_preset in builtin_names:
+                        default_config["gui_builtin_preset"] = builtin_preset
                     presets = saved.get("gui_color_presets")
                     if isinstance(presets, list):
                         valid_presets = []
@@ -254,6 +276,13 @@ class UnifiedConfigManager:
                     sidebar_width = saved.get("sidebar_width")
                     if isinstance(sidebar_width, int) and 230 <= sidebar_width <= 520:
                         default_config["sidebar_width"] = sidebar_width
+                    splitter_sizes = saved.get("file_panel_splitter_sizes")
+                    if (
+                        isinstance(splitter_sizes, list)
+                        and len(splitter_sizes) == 2
+                        and all(isinstance(size, int) and 80 <= size <= 2000 for size in splitter_sizes)
+                    ):
+                        default_config["file_panel_splitter_sizes"] = splitter_sizes
             except Exception:
                 pass
         return default_config
@@ -379,6 +408,48 @@ class CheckableFileSystemModel(QFileSystemModel):
                 self.dataChanged.emit(index, index, [Qt.ItemDataRole.CheckStateRole])
 
 
+class BranchIndicatorStyle(QProxyStyle):
+    """使用当前主题文字色绘制文件树的展开/收起箭头。"""
+
+    def __init__(self, color):
+        super().__init__()
+        self._color = QColor(color)
+
+    def set_color(self, color):
+        updated = QColor(color)
+        if updated.isValid():
+            self._color = updated
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if (
+            element == QStyle.PrimitiveElement.PE_IndicatorBranch
+            and option.state & QStyle.StateFlag.State_Children
+        ):
+            rect = option.rect
+            center = rect.center()
+            radius = max(3.0, min(rect.width(), rect.height()) * 0.24)
+            if option.state & QStyle.StateFlag.State_Open:
+                points = QPolygonF([
+                    QPointF(center.x() - radius, center.y() - radius * 0.65),
+                    QPointF(center.x() + radius, center.y() - radius * 0.65),
+                    QPointF(center.x(), center.y() + radius),
+                ])
+            else:
+                points = QPolygonF([
+                    QPointF(center.x() - radius * 0.65, center.y() - radius),
+                    QPointF(center.x() + radius, center.y()),
+                    QPointF(center.x() - radius * 0.65, center.y() + radius),
+                ])
+            painter.save()
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(self._color)
+            painter.drawPolygon(points)
+            painter.restore()
+            return
+        super().drawPrimitive(element, option, painter, widget)
+
+
 class FileTreePanel(QWidget):
     """常驻在主界面左侧的文件资源管理器。"""
 
@@ -388,11 +459,12 @@ class FileTreePanel(QWidget):
     rootDirectoryChanged = pyqtSignal(str)
     filePreviewRequested = pyqtSignal(str)
 
-    def __init__(self, start_dir=None, parent=None):
+    def __init__(self, start_dir=None, parent=None, splitter_sizes=None):
         super().__init__(parent)
         self.allowed_extensions = (".xlsx", ".xls", ".csv", ".zip")
         self.search_paths = []
         self.recent_files = []
+        self.splitter_sizes = list(splitter_sizes or [420, 180])
         self._checkbox_click_path = ""
         self._pending_preview_path = ""
         self.folderSearchFinished.connect(self._show_folder_search_results)
@@ -453,6 +525,8 @@ class FileTreePanel(QWidget):
         self.model.checkStateChanged.connect(self._on_check_state_changed)
 
         self.tree = QTreeView()
+        self.branch_indicator_style = BranchIndicatorStyle("#ecf0f1")
+        self.tree.setStyle(self.branch_indicator_style)
         self.tree.setModel(self.model)
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -465,8 +539,6 @@ class FileTreePanel(QWidget):
         self.tree.doubleClicked.connect(self._on_double_clicked)
         self.tree.clicked.connect(self._on_tree_clicked)
         self.tree.selectionModel().selectionChanged.connect(self._update_status)
-        layout.addWidget(self.tree, 1)
-
         self.preview_click_timer = QTimer(self)
         self.preview_click_timer.setSingleShot(True)
         app = QApplication.instance()
@@ -475,15 +547,32 @@ class FileTreePanel(QWidget):
 
         self.recent_title = QLabel("最近打开")
         self.recent_title.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.Bold))
-        layout.addWidget(self.recent_title)
 
         self.recent_list = QListWidget()
-        self.recent_list.setMaximumHeight(210)
-        self.recent_list.setMinimumHeight(125)
+        self.recent_list.setMinimumHeight(80)
         self.recent_list.setAlternatingRowColors(True)
         self.recent_list.setIconSize(QSize(18, 18))
         self.recent_list.itemClicked.connect(self._open_recent_item)
-        layout.addWidget(self.recent_list)
+
+        self.recent_section = QWidget()
+        recent_layout = QVBoxLayout(self.recent_section)
+        recent_layout.setContentsMargins(0, 0, 0, 0)
+        recent_layout.setSpacing(6)
+        recent_layout.addWidget(self.recent_title)
+        recent_layout.addWidget(self.recent_list, 1)
+
+        self.tree.setMinimumHeight(100)
+        self.recent_section.setMinimumHeight(105)
+        self.content_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.content_splitter.setObjectName("filePanelSplitter")
+        self.content_splitter.setHandleWidth(6)
+        self.content_splitter.setChildrenCollapsible(False)
+        self.content_splitter.addWidget(self.tree)
+        self.content_splitter.addWidget(self.recent_section)
+        self.content_splitter.setStretchFactor(0, 3)
+        self.content_splitter.setStretchFactor(1, 2)
+        self.content_splitter.setSizes(self.splitter_sizes)
+        layout.addWidget(self.content_splitter, 1)
         self._render_recent_files()
 
         self.status_label = QLabel()
@@ -757,10 +846,17 @@ class FileTreePanel(QWidget):
             text = palette["text_color"]
             border = palette["button_border"]
             button = palette["button_bg"]
+            scroll_handle = palette["accent"]
+            scroll_handle_hover = palette["accent_hover"]
+            scroll_handle_pressed = palette["accent_pressed"]
         elif dark_mode:
             bg, alt, text, border, button = "#1A324C", "#223f5b", "#ecf0f1", "#3498db", "#2D4F6E"
+            scroll_handle, scroll_handle_hover, scroll_handle_pressed = "#3498db", "#2980b9", "#2472a4"
         else:
             bg, alt, text, border, button = "#f4f4f4", "#e9eef2", "#333333", "#3498db", "#ffffff"
+            scroll_handle, scroll_handle_hover, scroll_handle_pressed = "#3498db", "#2980b9", "#2472a4"
+        self.branch_indicator_style.set_color(text)
+        self.tree.viewport().update()
         self.setStyleSheet(f"""
             QWidget {{ background-color: {bg}; color: {text}; }}
             QTreeView {{
@@ -774,6 +870,9 @@ class FileTreePanel(QWidget):
                 border-radius: 4px; padding: 4px;
             }}
             QListWidget::item:selected {{ background-color: {border}; color: {text}; }}
+            QScrollBar::handle:vertical {{ background-color: {scroll_handle}; }}
+            QScrollBar::handle:vertical:hover {{ background-color: {scroll_handle_hover}; }}
+            QScrollBar::handle:vertical:pressed {{ background-color: {scroll_handle_pressed}; }}
             QPushButton {{
                 background-color: {button}; color: {text}; border: 1px solid {border};
                 border-radius: 4px; padding: 6px;
@@ -1416,7 +1515,8 @@ class GuiColorDialog(QDialog):
     presetsChanged = pyqtSignal(list)
 
     def __init__(self, base_color, text_color, default_base, default_text,
-                 dark_mode, custom_presets=None, parent=None):
+                 dark_mode, custom_presets=None, theme_source="default",
+                 builtin_preset_name="", parent=None):
         super().__init__(parent)
         self.setWindowTitle("调整 GUI 配色")
         self.setMinimumWidth(540)
@@ -1426,6 +1526,8 @@ class GuiColorDialog(QDialog):
         self.default_text = QColor(default_text)
         self.dark_mode = dark_mode
         self.custom_presets = [dict(item) for item in (custom_presets or [])]
+        self.theme_source = theme_source if theme_source in ("default", "builtin", "custom") else "custom"
+        self.builtin_preset_name = builtin_preset_name if self.theme_source == "builtin" else ""
         if parent is not None and hasattr(parent, "get_dialog_style"):
             self.setStyleSheet(parent.get_dialog_style())
         self._setup_ui()
@@ -1435,7 +1537,9 @@ class GuiColorDialog(QDialog):
         layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(12)
 
-        note = QLabel("选择预设或自行设置背景与字体颜色。深浅切换会保留色相，并自动匹配另一种明暗版本。")
+        note = QLabel(
+            "默认与内置预设会自动匹配深浅文字；手动配色和个人组合会保留所选字体颜色。"
+        )
         note.setWordWrap(True)
         layout.addWidget(note)
 
@@ -1449,7 +1553,7 @@ class GuiColorDialog(QDialog):
         self.delete_preset_btn.clicked.connect(self._delete_selected_preset)
         preset_row.addWidget(self.delete_preset_btn)
         layout.addLayout(preset_row)
-        self._reload_presets()
+        self._reload_presets(self.builtin_preset_name, self.theme_source)
 
         base_row = QHBoxLayout()
         base_row.addWidget(QLabel("整体颜色风格基调"), 1)
@@ -1498,7 +1602,7 @@ class GuiColorDialog(QDialog):
         layout.addWidget(buttons)
         self._update_preview()
 
-    def _reload_presets(self, select_name=""):
+    def _reload_presets(self, select_name="", select_kind="custom"):
         self.preset_combo.blockSignals(True)
         self.preset_combo.clear()
         self.preset_combo.addItem("选择预设组合…", None)
@@ -1518,7 +1622,7 @@ class GuiColorDialog(QDialog):
         if select_name:
             for index in range(self.preset_combo.count()):
                 data = self.preset_combo.itemData(index)
-                if data and data.get("kind") == "custom" and data.get("name") == select_name:
+                if data and data.get("kind") == select_kind and data.get("name") == select_name:
                     self.preset_combo.setCurrentIndex(index)
                     break
         self.preset_combo.blockSignals(False)
@@ -1529,6 +1633,8 @@ class GuiColorDialog(QDialog):
         self._update_delete_button()
         if not data:
             return
+        self.theme_source = "builtin" if data.get("kind") == "builtin" else "custom"
+        self.builtin_preset_name = data["name"] if self.theme_source == "builtin" else ""
         self.base_color = QColor(data["base"])
         self.text_color = QColor(data["text"])
         self.preset_name_input.setText(data["name"] if data.get("kind") == "custom" else "")
@@ -1553,6 +1659,8 @@ class GuiColorDialog(QDialog):
             return
         base = self.base_color.name()
         text = self.text_color.name()
+        self.theme_source = "custom"
+        self.builtin_preset_name = ""
         current_mode = "dark" if self.dark_mode else "light"
         other_mode = "light" if self.dark_mode else "dark"
         other_base, other_text = derive_mode_variant(base, text, not self.dark_mode)
@@ -1567,7 +1675,7 @@ class GuiColorDialog(QDialog):
                 break
         else:
             self.custom_presets.append(new_item)
-        self._reload_presets(name)
+        self._reload_presets(name, "custom")
         self.preset_status.setText(f"已保存个人组合：{name}")
         self.presetsChanged.emit(self.selected_presets())
 
@@ -1592,6 +1700,8 @@ class GuiColorDialog(QDialog):
         self.preset_name_input.clear()
         self.base_color = QColor(self.default_base)
         self.text_color = QColor(self.default_text)
+        self.theme_source = "default"
+        self.builtin_preset_name = ""
         self._update_preview()
         self.preset_status.setText(f"已删除个人组合：{name}")
         self.presetsChanged.emit(self.selected_presets())
@@ -1600,6 +1710,8 @@ class GuiColorDialog(QDialog):
         color = QColorDialog.getColor(self.base_color, self, "选择整体颜色风格基调")
         if color.isValid():
             self.base_color = color
+            self.theme_source = "custom"
+            self.builtin_preset_name = ""
             self.preset_combo.setCurrentIndex(0)
             self._update_preview()
 
@@ -1607,12 +1719,16 @@ class GuiColorDialog(QDialog):
         color = QColorDialog.getColor(self.text_color, self, "选择字体颜色")
         if color.isValid():
             self.text_color = color
+            self.theme_source = "custom"
+            self.builtin_preset_name = ""
             self.preset_combo.setCurrentIndex(0)
             self._update_preview()
 
     def _restore_defaults(self):
         self.base_color = QColor(self.default_base)
         self.text_color = QColor(self.default_text)
+        self.theme_source = "default"
+        self.builtin_preset_name = ""
         self.preset_combo.setCurrentIndex(0)
         self._update_preview()
 
@@ -1630,6 +1746,9 @@ class GuiColorDialog(QDialog):
 
     def selected_colors(self):
         return self.base_color.name(), self.text_color.name()
+
+    def selected_theme_source(self):
+        return self.theme_source, self.builtin_preset_name
 
     def selected_presets(self):
         return [dict(item) for item in self.custom_presets]
@@ -1650,6 +1769,8 @@ class CombinedMainWindow(QMainWindow):
         }
         legacy_base = saved_config.get("gui_base_color", "")
         legacy_text = saved_config.get("gui_text_color", "")
+        self.theme_source = saved_config.get("gui_theme_source", "default")
+        self.builtin_preset_name = saved_config.get("gui_builtin_preset", "")
         current_mode = "dark" if self.is_dark_mode else "light"
         if (
             current_mode not in self.custom_theme_colors
@@ -1659,13 +1780,29 @@ class CombinedMainWindow(QMainWindow):
             other_base, other_text = derive_mode_variant(legacy_base, legacy_text, not self.is_dark_mode)
             self.custom_theme_colors[current_mode] = {"base": legacy_base, "text": legacy_text}
             self.custom_theme_colors[other_mode] = {"base": other_base, "text": other_text}
+        if self.theme_source == "builtin":
+            preset = next(
+                (item for item in BUILTIN_COLOR_PRESETS if item["name"] == self.builtin_preset_name),
+                None,
+            )
+            if preset:
+                self.custom_theme_colors = {
+                    mode: {"base": preset[mode][0], "text": preset[mode][1]}
+                    for mode in ("dark", "light")
+                }
+            else:
+                self.theme_source = "custom"
+                self.builtin_preset_name = ""
         saved_font_color = saved_config.get("gui_font_color", "")
-        self.custom_font_color = (
-            QColor(saved_font_color).name()
-            if QColor(saved_font_color).isValid()
-            else infer_legacy_font_color(self.custom_theme_colors, legacy_text)
-        )
-        if QColor(self.custom_font_color).isValid():
+        if self.theme_source == "custom":
+            self.custom_font_color = (
+                QColor(saved_font_color).name()
+                if QColor(saved_font_color).isValid()
+                else infer_legacy_font_color(self.custom_theme_colors, legacy_text)
+            )
+        else:
+            self.custom_font_color = ""
+        if self.theme_source == "custom" and QColor(self.custom_font_color).isValid():
             for values in self.custom_theme_colors.values():
                 values["text"] = self.custom_font_color
         current_colors = self.custom_theme_colors.get(current_mode, {})
@@ -1674,6 +1811,9 @@ class CombinedMainWindow(QMainWindow):
         self.color_presets = saved_config.get("gui_color_presets", [])
         self.recent_files = saved_config.get("recent_files", [])
         self.sidebar_width = saved_config.get("sidebar_width", 310)
+        self.file_panel_splitter_sizes = saved_config.get(
+            "file_panel_splitter_sizes", [420, 180]
+        )
         self.active_palette = {}
         self.setup_ui()
 
@@ -1699,7 +1839,11 @@ class CombinedMainWindow(QMainWindow):
         sidebar_layout.setContentsMargins(8, 8, 8, 10)
         sidebar_layout.setSpacing(8)
 
-        self.file_tree_panel = FileTreePanel(os.path.expanduser("~/Desktop"), self)
+        self.file_tree_panel = FileTreePanel(
+            os.path.expanduser("~/Desktop"),
+            self,
+            splitter_sizes=self.file_panel_splitter_sizes,
+        )
         self.file_tree_panel.filesSelected.connect(self.add_explorer_files)
         self.file_tree_panel.filesUnselected.connect(self.remove_explorer_files)
         self.file_tree_panel.filePreviewRequested.connect(self.show_file_preview)
@@ -1866,6 +2010,14 @@ class CombinedMainWindow(QMainWindow):
         self.sidebar_resize_timer.timeout.connect(self._save_sidebar_width)
         self.main_splitter.splitterMoved.connect(lambda _pos, _index: self.sidebar_resize_timer.start())
 
+        self.file_panel_resize_timer = QTimer(self)
+        self.file_panel_resize_timer.setSingleShot(True)
+        self.file_panel_resize_timer.setInterval(350)
+        self.file_panel_resize_timer.timeout.connect(self._save_file_panel_splitter_sizes)
+        self.file_tree_panel.content_splitter.splitterMoved.connect(
+            lambda _pos, _index: self.file_panel_resize_timer.start()
+        )
+
         main_layout.addWidget(self.activity_bar)
         main_layout.addWidget(self.main_splitter, 1)
         
@@ -1981,6 +2133,14 @@ class CombinedMainWindow(QMainWindow):
             self.sidebar_width = width
             config = UnifiedConfigManager.load()
             config["sidebar_width"] = width
+            UnifiedConfigManager.save(config)
+
+    def _save_file_panel_splitter_sizes(self):
+        sizes = self.file_tree_panel.content_splitter.sizes()
+        if len(sizes) == 2 and all(size >= 80 for size in sizes):
+            self.file_panel_splitter_sizes = sizes
+            config = UnifiedConfigManager.load()
+            config["file_panel_splitter_sizes"] = sizes
             UnifiedConfigManager.save(config)
 
     def close_file_preview(self):
@@ -2154,24 +2314,47 @@ class CombinedMainWindow(QMainWindow):
             default_base,
             default_text,
             self.is_dark_mode,
-            self.color_presets,
-            self,
+            custom_presets=self.color_presets,
+            theme_source=self.theme_source,
+            builtin_preset_name=self.builtin_preset_name,
+            parent=self,
         )
         dialog.presetsChanged.connect(self._save_color_presets)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        self.custom_base_color, self.custom_text_color = dialog.selected_colors()
-        self.custom_font_color = self.custom_text_color
         self.color_presets = dialog.selected_presets()
+        self.theme_source, self.builtin_preset_name = dialog.selected_theme_source()
         current_mode = "dark" if self.is_dark_mode else "light"
-        other_mode = "light" if self.is_dark_mode else "dark"
-        other_base, other_text = derive_mode_variant(
-            self.custom_base_color, self.custom_text_color, not self.is_dark_mode
-        )
-        self.custom_theme_colors[current_mode] = {
-            "base": self.custom_base_color, "text": self.custom_text_color
-        }
-        self.custom_theme_colors[other_mode] = {"base": other_base, "text": other_text}
+        if self.theme_source == "default":
+            self.custom_base_color = ""
+            self.custom_text_color = ""
+            self.custom_font_color = ""
+            self.custom_theme_colors = {}
+            self.builtin_preset_name = ""
+        elif self.theme_source == "builtin":
+            preset = next(
+                item for item in BUILTIN_COLOR_PRESETS
+                if item["name"] == self.builtin_preset_name
+            )
+            self.custom_theme_colors = {
+                mode: {"base": preset[mode][0], "text": preset[mode][1]}
+                for mode in ("dark", "light")
+            }
+            self.custom_base_color = self.custom_theme_colors[current_mode]["base"]
+            self.custom_text_color = self.custom_theme_colors[current_mode]["text"]
+            self.custom_font_color = ""
+        else:
+            self.custom_base_color, self.custom_text_color = dialog.selected_colors()
+            self.custom_font_color = self.custom_text_color
+            self.builtin_preset_name = ""
+            other_mode = "light" if self.is_dark_mode else "dark"
+            other_base, other_text = derive_mode_variant(
+                self.custom_base_color, self.custom_text_color, not self.is_dark_mode
+            )
+            self.custom_theme_colors[current_mode] = {
+                "base": self.custom_base_color, "text": self.custom_text_color
+            }
+            self.custom_theme_colors[other_mode] = {"base": other_base, "text": other_text}
         self._persist_color_settings()
         self.update_theme_styles()
 
@@ -2188,6 +2371,8 @@ class CombinedMainWindow(QMainWindow):
         config["gui_text_color"] = self.custom_text_color
         config["gui_font_color"] = self.custom_font_color
         config["gui_theme_colors"] = self.custom_theme_colors
+        config["gui_theme_source"] = self.theme_source
+        config["gui_builtin_preset"] = self.builtin_preset_name
         config["gui_color_presets"] = self.color_presets
         UnifiedConfigManager.save(config)
 
