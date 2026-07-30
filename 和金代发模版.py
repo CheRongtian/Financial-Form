@@ -32,6 +32,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util import retry
 from env_config import get_api_config, update_api_config
+from ui_fonts import ui_font_family, emoji_font_family
 
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -1155,7 +1156,7 @@ class FileItemWidget(QWidget):
                 background-color: transparent;
                 color: #e74c3c;
                 border: none;
-                font-family: "Microsoft YaHei", "Arial", sans-serif;
+
                 font-size: 14px;
                 font-weight: bold;
                 padding: 0px;
@@ -1171,7 +1172,7 @@ class FileItemWidget(QWidget):
         layout.addWidget(self.del_btn)
 
         name_label = QLabel(Path(self.file_path).name)
-        name_label.setFont(QFont("Microsoft YaHei", 10))
+        name_label.setFont(QFont(ui_font_family(), 10))
         name_label.setStyleSheet("background: transparent; color: inherit;")
         name_label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(name_label, 1)
@@ -1208,18 +1209,18 @@ class DropArea(QFrame):
         layout.setContentsMargins(5, 5, 5, 5)
 
         self.icon_label = QLabel("📁", self)
-        self.icon_label.setFont(QFont("Segoe UI Emoji", 36))
+        self.icon_label.setFont(QFont(emoji_font_family(), 36))
         self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.icon_label)
 
         self.hint_label = QLabel("拖拽文件到这里", self)
-        self.hint_label.setFont(QFont("Microsoft YaHei", 11))
+        self.hint_label.setFont(QFont(ui_font_family(), 11))
         self.hint_label.setStyleSheet("color: #bdc3c7;")
         self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.hint_label)
 
         self.format_label = QLabel("支持 .xlsx, .xls, .csv, .zip 格式\n支持多个文件，内容类型为工资表数据", self)
-        self.format_label.setFont(QFont("Microsoft YaHei", 9))
+        self.format_label.setFont(QFont(ui_font_family(), 9))
         self.format_label.setStyleSheet("color: #95a5a6;")
         self.format_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.format_label)
@@ -1307,7 +1308,7 @@ class ConfigDialog(QDialog):
         layout.setSpacing(15)
 
         base_label = QLabel("API 地址:")
-        base_label.setFont(QFont("Microsoft YaHei", 10))
+        base_label.setFont(QFont(ui_font_family(), 10))
         layout.addWidget(base_label)
 
         self.api_base_input = QLineEdit()
@@ -1315,7 +1316,7 @@ class ConfigDialog(QDialog):
         layout.addWidget(self.api_base_input)
 
         key_label = QLabel("API Key:")
-        key_label.setFont(QFont("Microsoft YaHei", 10))
+        key_label.setFont(QFont(ui_font_family(), 10))
         layout.addWidget(key_label)
 
         self.api_key_input = QLineEdit()
@@ -1408,7 +1409,7 @@ class MainWindow(QMainWindow):
                 border: 2px solid #34495e;
                 border-radius: 8px;
                 padding: 8px;
-                font-family: Consolas, 'Microsoft YaHei';
+
                 font-size: 12px;
                 background-color: #1a252f;
                 color: #ecf0f1;
@@ -1485,7 +1486,7 @@ class MainWindow(QMainWindow):
         top_layout.addStretch()
 
         self.title = QLabel("代发模版填写工具")
-        self.title.setFont(QFont("Microsoft YaHei", 18, QFont.Weight.Bold))
+        self.title.setFont(QFont(ui_font_family(), 18, QFont.Weight.Bold))
         top_layout.addWidget(self.title)
 
         top_layout.addStretch()
@@ -1518,7 +1519,7 @@ class MainWindow(QMainWindow):
         middle_layout.addWidget(self.drop_area)
 
         self.file_list_label = QLabel("已选文件:")
-        self.file_list_label.setFont(QFont("Microsoft YaHei", 10))
+        self.file_list_label.setFont(QFont(ui_font_family(), 10))
         self.file_list_label.setVisible(False)
         middle_layout.addWidget(self.file_list_label)
 
@@ -1544,7 +1545,7 @@ class MainWindow(QMainWindow):
 
         # 处理消耗提示
         self.cost_label = QLabel("处理消耗：0")
-        self.cost_label.setFont(QFont("Microsoft YaHei", 10))
+        self.cost_label.setFont(QFont(ui_font_family(), 10))
         self.cost_label.setStyleSheet("color: #e67e22; font-weight: bold;")
         self.cost_label.setVisible(False)
         middle_layout.addWidget(self.cost_label)
@@ -1559,7 +1560,7 @@ class MainWindow(QMainWindow):
 
         output_layout = QHBoxLayout()
         self.output_dir_label = QLabel(f"输出目录: {self.output_dir}")
-        self.output_dir_label.setFont(QFont("Microsoft YaHei", 9))
+        self.output_dir_label.setFont(QFont(ui_font_family(), 9))
         self.output_dir_label.setStyleSheet("color: #bdc3c7;")
         output_layout.addWidget(self.output_dir_label, 1)
 

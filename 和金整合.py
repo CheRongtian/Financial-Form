@@ -7,6 +7,7 @@ import threading
 from datetime import datetime
 import pandas as pd
 from env_config import get_api_config, update_api_config
+from ui_fonts import ui_font_family
 
 try:
     import winreg
@@ -506,7 +507,7 @@ class FileTreePanel(QWidget):
 
         self.output_to_root_checkbox = QCheckBox("输出到当前根目录")
         self.output_to_root_checkbox.setChecked(True)
-        self.output_to_root_checkbox.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.DemiBold))
+        self.output_to_root_checkbox.setFont(QFont(ui_font_family(), 11, QFont.Weight.DemiBold))
         self.output_to_root_checkbox.setToolTip("关闭后可在各功能页单独选择输出目录")
         layout.addWidget(self.output_to_root_checkbox)
 
@@ -546,7 +547,7 @@ class FileTreePanel(QWidget):
         self.preview_click_timer.timeout.connect(self._emit_pending_preview)
 
         self.recent_title = QLabel("最近打开")
-        self.recent_title.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.Bold))
+        self.recent_title.setFont(QFont(ui_font_family(), 11, QFont.Weight.Bold))
 
         self.recent_list = QListWidget()
         self.recent_list.setMinimumHeight(80)
@@ -788,7 +789,7 @@ class FileTreePanel(QWidget):
                 continue
             header = QListWidgetItem(title)
             header.setFlags(Qt.ItemFlag.NoItemFlags)
-            header.setFont(QFont("Microsoft YaHei", 10, QFont.Weight.Bold))
+            header.setFont(QFont(ui_font_family(), 10, QFont.Weight.Bold))
             self.recent_list.addItem(header)
             for entry in entries:
                 path = entry["path"]
@@ -909,7 +910,7 @@ class FilePreviewWidget(QWidget):
         top.addWidget(self.back_btn)
 
         self.title_label = QLabel("文件预览")
-        self.title_label.setFont(QFont("Microsoft YaHei", 13, QFont.Weight.Bold))
+        self.title_label.setFont(QFont(ui_font_family(), 13, QFont.Weight.Bold))
         self.title_label.setWordWrap(True)
         top.addWidget(self.title_label, 1)
 
@@ -1277,11 +1278,11 @@ class UnifiedConfigDialog(QDialog):
         self.template_base_input, self.template_key_input = self._add_module_section(content_layout, "模板填写", self.config.get("template", {}))
 
         title = QLabel("汇总")
-        title.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.Bold))
+        title.setFont(QFont(ui_font_family(), 11, QFont.Weight.Bold))
         content_layout.addWidget(title)
 
         base_label = QLabel("API 地址:")
-        base_label.setFont(QFont("Microsoft YaHei", 10))
+        base_label.setFont(QFont(ui_font_family(), 10))
         content_layout.addWidget(base_label)
         self.summary_base_input = QLineEdit()
         self.summary_base_input.setPlaceholderText("留空使用默认值")
@@ -1291,14 +1292,14 @@ class UnifiedConfigDialog(QDialog):
         content_layout.addWidget(self.summary_base_input)
 
         key_label = QLabel("API Key:")
-        key_label.setFont(QFont("Microsoft YaHei", 10))
+        key_label.setFont(QFont(ui_font_family(), 10))
         content_layout.addWidget(key_label)
         self.summary_key_input = QLineEdit()
         self.summary_key_input.setPlaceholderText("留空使用默认值")
         content_layout.addWidget(self.summary_key_input)
 
         rules_label = QLabel("筛选规则关键词（包含以下关键词的行将被筛除）:")
-        rules_label.setFont(QFont("Microsoft YaHei", 10))
+        rules_label.setFont(QFont(ui_font_family(), 10))
         content_layout.addWidget(rules_label)
 
         self.rules_list = QListWidget()
@@ -1423,11 +1424,11 @@ class UnifiedConfigDialog(QDialog):
 
     def _add_module_section(self, layout, title_text, config_block):
         title = QLabel(title_text)
-        title.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.Bold))
+        title.setFont(QFont(ui_font_family(), 11, QFont.Weight.Bold))
         layout.addWidget(title)
 
         base_label = QLabel("API 地址:")
-        base_label.setFont(QFont("Microsoft YaHei", 10))
+        base_label.setFont(QFont(ui_font_family(), 10))
         layout.addWidget(base_label)
         base_input = QLineEdit()
         base_input.setPlaceholderText("留空使用默认值")
@@ -1437,7 +1438,7 @@ class UnifiedConfigDialog(QDialog):
         layout.addWidget(base_input)
 
         key_label = QLabel("API Key:")
-        key_label.setFont(QFont("Microsoft YaHei", 10))
+        key_label.setFont(QFont(ui_font_family(), 10))
         layout.addWidget(key_label)
         key_input = QLineEdit()
         key_input.setPlaceholderText("留空使用默认值")
@@ -1574,7 +1575,7 @@ class GuiColorDialog(QDialog):
         self.sample_label = QLabel("配色预览：和金工具 GUI 示例文字 123")
         self.sample_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.sample_label.setMinimumHeight(72)
-        self.sample_label.setFont(QFont("Microsoft YaHei", 12, QFont.Weight.DemiBold))
+        self.sample_label.setFont(QFont(ui_font_family(), 12, QFont.Weight.DemiBold))
         layout.addWidget(self.sample_label)
 
         save_row = QHBoxLayout()
@@ -1867,7 +1868,7 @@ class CombinedMainWindow(QMainWindow):
 
         self.theme_btn = QPushButton("明暗")
         self.theme_btn.setFixedSize(58, 44)
-        self.theme_btn.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.Bold))
+        self.theme_btn.setFont(QFont(ui_font_family(), 11, QFont.Weight.Bold))
         self.theme_btn.setToolTip("切换深色/浅色版本")
         self.theme_btn.setStyleSheet("""
             QPushButton {
@@ -1889,13 +1890,13 @@ class CombinedMainWindow(QMainWindow):
 
         self.color_btn = QPushButton("配色")
         self.color_btn.setFixedSize(58, 44)
-        self.color_btn.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.Bold))
+        self.color_btn.setFont(QFont(ui_font_family(), 11, QFont.Weight.Bold))
         self.color_btn.setToolTip("调整整体颜色风格基调和字体颜色")
         self.color_btn.clicked.connect(self.open_color_dialog)
 
         self.config_btn = QPushButton("设置")
         self.config_btn.setFixedSize(58, 44)
-        self.config_btn.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.Bold))
+        self.config_btn.setFont(QFont(ui_font_family(), 11, QFont.Weight.Bold))
         self.config_btn.setStyleSheet("""
             QPushButton {
                 background-color: #2D4F6E;
@@ -2034,7 +2035,7 @@ class CombinedMainWindow(QMainWindow):
         btn = QPushButton(text)
         btn.setCheckable(True)
         btn.setFixedSize(58, 44)
-        btn.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.Bold))
+        btn.setFont(QFont(ui_font_family(), 11, QFont.Weight.Bold))
         btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         btn.setStyleSheet("""
             QPushButton {
@@ -2208,7 +2209,7 @@ class CombinedMainWindow(QMainWindow):
     def _apply_output_directory(self, path, lock_to_root):
         if not path or not os.path.isdir(path):
             path = BASE_DIR
-        output_font = QFont("Microsoft YaHei", 11, QFont.Weight.DemiBold)
+        output_font = QFont(ui_font_family(), 11, QFont.Weight.DemiBold)
         for window in (
             self.payroll_window,
             self.compare_window,
@@ -2541,7 +2542,7 @@ class CombinedMainWindow(QMainWindow):
         
         self.footer_label.setStyleSheet(f"""
             QLabel {{
-                font-family: 'Microsoft YaHei'; font-size: 12px; color: {text_color};
+ font-size: 12px; color: {text_color};
                 padding: 5px; background-color: transparent;
             }}
         """)

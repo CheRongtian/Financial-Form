@@ -23,6 +23,7 @@ from openpyxl import load_workbook, Workbook
 from openpyxl.utils.dataframe import dataframe_to_rows
 import requests
 from env_config import get_api_config, update_api_config
+from ui_fonts import ui_font_family, emoji_font_family
 
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -350,7 +351,7 @@ class FileItemWidget(QWidget):
         self.del_btn.setStyleSheet("""
             QPushButton {
                 background-color: transparent; color: #e74c3c; border: none;
-                font-family: "Microsoft YaHei", "Arial", sans-serif;
+
                 font-size: 14px; font-weight: bold; padding: 0px; margin: 0px;
             }
             QPushButton:hover {
@@ -362,7 +363,7 @@ class FileItemWidget(QWidget):
         self.del_btn.clicked.connect(lambda: self.removeClicked.emit(self.file_path))
         layout.addWidget(self.del_btn)
         name_label = QLabel(Path(self.file_path).name)
-        name_label.setFont(QFont("Microsoft YaHei", 10))
+        name_label.setFont(QFont(ui_font_family(), 10))
         name_label.setStyleSheet("background: transparent; color: inherit;")
         name_label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(name_label, 1)
@@ -396,16 +397,16 @@ class DropArea(QFrame):
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.setContentsMargins(5, 5, 5, 5)
         self.icon_label = QLabel("\U0001f4c1", self)
-        self.icon_label.setFont(QFont("Segoe UI Emoji", 36))
+        self.icon_label.setFont(QFont(emoji_font_family(), 36))
         self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.icon_label)
         self.hint_label = QLabel("拖拽文件到这里", self)
-        self.hint_label.setFont(QFont("Microsoft YaHei", 11))
+        self.hint_label.setFont(QFont(ui_font_family(), 11))
         self.hint_label.setStyleSheet("color: #bdc3c7;")
         self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.hint_label)
         self.format_label = QLabel("支持 .xlsx, .xls, .csv 格式\n源数据文件", self)
-        self.format_label.setFont(QFont("Microsoft YaHei", 9))
+        self.format_label.setFont(QFont(ui_font_family(), 9))
         self.format_label.setStyleSheet("color: #95a5a6;")
         self.format_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.format_label)
@@ -505,7 +506,7 @@ class TemplateDropArea(QFrame):
         layout.setContentsMargins(8, 8, 8, 8)
         self.icon_label = QLabel("📄", self)
         self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.icon_label.setFont(QFont("Segoe UI Emoji", 24))
+        self.icon_label.setFont(QFont(emoji_font_family(), 24))
         layout.addWidget(self.icon_label)
         self.hint_label = QLabel("拖拽模板到这里", self)
         self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -553,11 +554,11 @@ class TemplateSelectorDialog(QDialog):
     def setup_ui(self):
         self.setStyleSheet("""
             QDialog { background-color: #2c3e50; }
-            QLabel { color: #ecf0f1; font-family: "Microsoft YaHei"; }
+            QLabel { color: #ecf0f1; }
             QPushButton {
                 padding: 8px 16px; background-color: #3498db; color: white;
                 border: none; border-radius: 6px; font-size: 12px;
-                font-family: "Microsoft YaHei";
+
             }
             QPushButton:hover { background-color: #2980b9; }
             QPushButton.btn_danger {
@@ -571,7 +572,7 @@ class TemplateSelectorDialog(QDialog):
             QListWidget {
                 border: 1px solid #3498db; border-radius: 8px;
                 background-color: #34495e; font-size: 12px; color: #ecf0f1;
-                font-family: "Microsoft YaHei";
+
             }
             QListWidget::item { padding: 10px; border-bottom: 1px solid #3d566e; }
             QListWidget::item:selected { background-color: #3498db; color: white; }
@@ -582,7 +583,7 @@ class TemplateSelectorDialog(QDialog):
         layout.setContentsMargins(15, 15, 15, 15)
 
         title = QLabel("请选择已保存的模板")
-        title.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.Bold))
+        title.setFont(QFont(ui_font_family(), 11, QFont.Weight.Bold))
         layout.addWidget(title)
 
         self.template_list = QListWidget()
@@ -705,7 +706,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(600, 750)
         self.setStyleSheet("""
             QMainWindow { background-color: #2c3e50; }
-            QLabel { color: #ecf0f1; font-family: "Microsoft YaHei"; }
+            QLabel { color: #ecf0f1; }
             QLineEdit {
                 padding: 8px 12px; border: 2px solid #34495e;
                 border-radius: 8px; font-size: 13px;
@@ -716,14 +717,14 @@ class MainWindow(QMainWindow):
                 padding: 12px 24px; background-color: #3498db;
                 color: white; border: none; border-radius: 8px;
                 font-size: 14px; font-weight: bold;
-                font-family: "Microsoft YaHei";
+
             }
             QPushButton:hover { background-color: #2980b9; }
             QPushButton:pressed { background-color: #2472a4; }
             QPushButton:disabled { background-color: #34495e; color: #7f8c8d; }
             QTextEdit {
                 border: 2px solid #34495e; border-radius: 8px; padding: 8px;
-                font-family: Consolas, "Microsoft YaHei";
+
                 font-size: 12px; background-color: #1a252f; color: #ecf0f1;
             }
             QProgressBar {
@@ -741,7 +742,7 @@ class MainWindow(QMainWindow):
             QGroupBox {
                 border: 2px solid #3498db; border-radius: 10px;
                 margin-top: 10px; font-size: 13px; font-weight: bold;
-                color: #ecf0f1; font-family: "Microsoft YaHei";
+                color: #ecf0f1;
             }
             QGroupBox::title {
                 subcontrol-origin: margin;
@@ -769,7 +770,7 @@ class MainWindow(QMainWindow):
         top_layout.addWidget(self.config_btn)
         top_layout.addStretch()
         self.title = QLabel("模板填写工具")
-        self.title.setFont(QFont("Microsoft YaHei", 18, QFont.Weight.Bold))
+        self.title.setFont(QFont(ui_font_family(), 18, QFont.Weight.Bold))
         top_layout.addWidget(self.title)
         top_layout.addStretch()
 
@@ -839,7 +840,7 @@ class MainWindow(QMainWindow):
         data_layout.addWidget(self.drop_area)
 
         self.file_list_label = QLabel("已选文件:")
-        self.file_list_label.setFont(QFont("Microsoft YaHei", 10))
+        self.file_list_label.setFont(QFont(ui_font_family(), 10))
         self.file_list_label.setVisible(False)
         data_layout.addWidget(self.file_list_label)
 
@@ -870,7 +871,7 @@ class MainWindow(QMainWindow):
 
         output_layout = QHBoxLayout()
         self.output_dir_label = QLabel(f"输出目录: {self.output_dir}")
-        self.output_dir_label.setFont(QFont("Microsoft YaHei", 9))
+        self.output_dir_label.setFont(QFont(ui_font_family(), 9))
         self.output_dir_label.setStyleSheet("color: #bdc3c7;")
         output_layout.addWidget(self.output_dir_label, 1)
 
@@ -1047,7 +1048,7 @@ class MainWindow(QMainWindow):
         dialog.setMinimumWidth(500)
         dialog.setStyleSheet("""
             QDialog { background-color: #2c3e50; }
-            QLabel { color: #ecf0f1; font-family: "Microsoft YaHei"; }
+            QLabel { color: #ecf0f1; }
             QLineEdit {
                 background-color: #34495e; color: #ecf0f1;
                 border: 1px solid #3498db; border-radius: 6px; padding: 6px 8px;
